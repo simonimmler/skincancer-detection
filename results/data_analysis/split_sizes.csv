@@ -1,0 +1,10 @@
+,lesions,lesions,lesions,images,images,images,used
+split,test,train,val,test,train,val,val_set
+dx,,,,,,,
+akiec,45,137,46,65,197,65,20
+bcc,66,196,65,104,310,100,20
+bkl,146,436,145,210,669,220,20
+df,14,44,15,28,61,26,15
+mel,123,368,123,223,663,227,20
+nv,1080,3242,1081,1338,3993,1374,20
+vasc,19,59,20,27,86,29,20
