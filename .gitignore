@@ -22,7 +22,6 @@ venv/
 .idea/
 .ipynb_checkpoints/
 
-
 # local Claude notes
 CLAUDE.md
 .claude/
