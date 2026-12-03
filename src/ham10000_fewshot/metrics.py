@@ -1,9 +1,7 @@
 """Evaluation metrics: macro-F1, balanced accuracy, per-class recall (numpy only).
 
-Because the test set keeps the natural class distribution (nv = 67 %), plain
-accuracy is not reported. Classes with no true sample (recall) or no true and no
-predicted sample (F1) are undefined and left out of the averages; on the test
-set all seven classes are present, so this only matters for tiny validation sets.
+balanced accuracy is the mean of per-class recall, and macro-F1 is the mean of per-class F1 scores.
+its used because of the class imbalance in HAM10000. The confusion matrix is also returned for reference.
 """
 from __future__ import annotations
 
