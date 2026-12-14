@@ -22,11 +22,11 @@ def evaluate(model, loader) -> dict:
     return compute_metrics(torch.cat(y_true), torch.cat(y_pred))
 
 
-def train(regime: str, k: int, seed: int, root="data", max_epochs=100, patience=15):
+def train(regime: str, k: int, seed: int, root="data", max_epochs=100, patience=15, extra_transform=None):
     """One run with the recipe of the report. Stops once validation macro-F1 has not improved for
     `patience` epochs and returns (model with the best weights, best epoch, best val macro-F1)."""
     torch.manual_seed(seed)
-    train_loader, val_loader, _ = get_loaders(root, k, seed)
+    train_loader, val_loader, _ = get_loaders(root, k, seed, extra_transform=extra_transform)
     model = build_model(regime).to(DEVICE)
     backbone = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("fc.")]  # [] if frozen
     opt = torch.optim.AdamW([{"params": backbone, "lr": 1e-4 if regime == "finetune" else 1e-3},
