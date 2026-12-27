@@ -1,14 +1,29 @@
 #!/usr/bin/env bash
-# All three experiments on the Linux computer with the graphics cards. In the repo folder:
-#   bash src/run.sh 1        1 = number of the card, as listed by:  nvidia-smi -L
-# First copy data.zip and HAM10000_segmentations_lesion_tschandl.zip from the Mac next to README.md (25 GB free disk space).
-# Stopped or crashed? Same command again: finished parts are skipped. Output is also kept in results/run.log
+# All three experiments on the Linux computer with the graphics cards, step by step:
+#   git clone -b models https://github.com/simonimmler/skincancer-detection.git
+#   cd skincancer-detection
+#   now copy these three files from the Mac into this folder:
+#     data.zip, HAM10000_segmentations_lesion_tschandl.zip, panderm_ll_data6_checkpoint-499.pth
+#   nvidia-smi -L          lists the cards: GPU 0, GPU 1, ...
+#   bash src/run.sh 1      1 = number of the card to use
+# Needs 25 GB of disk space. Stopped or crashed? The last command again: finished parts are skipped.
+# Everything it prints is also in results/run.log. After "all done" copy the folder results/methods to the Mac.
 set -eo pipefail
 cd "$(dirname "$0")/.."
 nvidia-smi -L | grep "^GPU $1:" || { echo "Which card? Put its number after the command, for example:  bash src/run.sh 0"; nvidia-smi -L; exit 1; }
 export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=$1  # same numbers as in nvidia-smi
 exec 9> results/run.lock; flock -n 9 || { echo "already running"; exit 1; }
 exec > >(tee -a results/run.log) 2>&1
+trap 'echo "stopped, the same command continues"; exit 130' INT
+
+# Files from the Mac
+MASKS=HAM10000_segmentations_lesion_tschandl.zip
+PANDERM=panderm_ll_data6_checkpoint-499.pth
+mkdir -p weights
+[ ! -f $MASKS ] || mv $MASKS data/
+[ ! -f $PANDERM ] || mv $PANDERM weights/
+[ -f data/HAM10000_metadata ] || [ -f data.zip ] || { echo "data.zip is missing in $PWD"; exit 1; }
+[ -f data/$MASKS ] || { echo "$MASKS is missing in $PWD"; exit 1; }
 
 # Python environment, once
 [ -d .venv ] || python3 -m venv .venv
@@ -21,7 +36,6 @@ fi
 
 # Same images and same split as on the Mac
 [ -f data/HAM10000_metadata ] || { echo "unpacking data.zip"; "$PY" -c "import zipfile; z = zipfile.ZipFile('data.zip'); z.extractall('.', [n for n in z.namelist() if not n.startswith('__MACOSX')])"; }
-[ ! -f HAM10000_segmentations_lesion_tschandl.zip ] || mv HAM10000_segmentations_lesion_tschandl.zip data/
 PYTHONPATH=src "$PY" - <<'EOF'
 import hashlib
 from pathlib import Path
@@ -33,14 +47,13 @@ card = torch.cuda.get_device_properties(0)
 print(f"checks ok: {card.name}, {card.total_memory / 1e9:.0f} GB, torch {torch.__version__}")
 EOF
 
-# 1. Frozen features + logistic regression. If a download fails, the other two experiments still run.
-W=weights/panderm_ll_data6_checkpoint-499.pth
-mkdir -p weights
-[ -f $W ] || "$PY" -m gdown 1SwEzaOlFV_gBKf2UzeowMC8z9UH7AQbE -O $W || echo "PanDerm download failed, start again later"
-[ -f results/methods/features_runs.csv ] || "$PY" src/features.py || echo "EXPERIMENT 1 FAILED, see above; it is tried again at the next start"
-# 2. + 3. BYOL without labels and lesion crop, then the few-shot runs with the baseline
-[ -f results/methods/byol.pt ] || "$PY" src/byol.py
-[ -f data_crop/splits.csv ] || "$PY" src/crop.py
-"$PY" src/methods.py | grep --line-buffered -v epoch
+# If one part fails (a download, not enough memory on the card), the others still run
+try() { "$PY" "$@" || { FAILED=1; echo "FAILED: $*, see above. The rest goes on."; }; }
+[ -f weights/$PANDERM ] || try -m gdown 1SwEzaOlFV_gBKf2UzeowMC8z9UH7AQbE -O weights/$PANDERM
+[ -f results/methods/features_runs.csv ] || try src/features.py
+[ -f data_crop/splits.csv ] || try src/crop.py
+[ -f results/methods/byol.pt ] || try src/byol.py
+"$PY" src/methods.py | awk '!/epoch/ { print; fflush() }'
 "$PY" src/compare.py
-echo "all done: results/methods/table.csv, macro_f1.png, runs.csv, features_runs.csv"
+[ -z "$FAILED" ] || { echo "finished, but a part FAILED (see above). The same command tries only that part again"; exit 1; }
+echo "all done, results are in results/methods"

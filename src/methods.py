@@ -11,7 +11,11 @@ from ham10000_fewshot.data import get_loaders
 from ham10000_fewshot.metrics import compute_metrics
 from ham10000_fewshot.train import DEVICE, train
 
-METHODS = {"baseline": {}, "byol": {"weights": "results/methods/byol.pt"}, "crop": {"root": "data_crop"}}
+METHODS = {"baseline": {}}  # byol and crop only if their script has finished
+if Path("results/methods/byol.pt").exists():
+    METHODS["byol"] = {"weights": "results/methods/byol.pt"}
+if Path("data_crop/splits.csv").exists():
+    METHODS["crop"] = {"root": "data_crop"}
 out = Path("results/methods")
 (out / "probs").mkdir(parents=True, exist_ok=True)
 tests = {method: get_loaders(options.get("root", "data"), k=5, seed=0)[2] for method, options in METHODS.items()}
@@ -36,4 +40,4 @@ for seed in range(10):
                              "val_macro_f1": val_f1, "seconds": round(time.time() - start), **m})
                 pd.DataFrame(rows).to_csv(out / "runs.tmp", index=False)
                 (out / "runs.tmp").replace(out / "runs.csv")  # after every run, never half-written
-                print(f"{time.strftime('%H:%M')} {len(rows)} of 180 runs done", flush=True)
+                print(f"{time.strftime('%H:%M')} {len(rows)} of {60 * len(METHODS)} runs done", flush=True)
