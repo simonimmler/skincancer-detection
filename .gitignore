@@ -1,6 +1,8 @@
 # dataset and run results (not tracked)
 data/*
 !data/README.md
+data_crop/
+*.zip
 results/*
 !results/.gitkeep
 

@@ -22,12 +22,18 @@ def evaluate(model, loader) -> dict:
     return compute_metrics(torch.cat(y_true), torch.cat(y_pred))
 
 
-def train(regime: str, k: int, seed: int, root="data", max_epochs=100, patience=15, extra_transform=None):
+def train(regime: str, k: int, seed: int, root="data", max_epochs=100, patience=15, extra_transform=None,
+          weights=None):
     """One run with the recipe of the report. Stops once validation macro-F1 has not improved for
-    `patience` epochs and returns (model with the best weights, best epoch, best val macro-F1)."""
+    `patience` epochs and returns (model with the best weights, best epoch, best val macro-F1).
+    `weights`: file with other start weights than ImageNet, without the head (see src/byol.py)."""
     torch.manual_seed(seed)
     train_loader, val_loader, _ = get_loaders(root, k, seed, extra_transform=extra_transform)
-    model = build_model(regime).to(DEVICE)
+    model = build_model(regime)
+    if weights:
+        missing = model.load_state_dict(torch.load(weights, map_location="cpu"), strict=False).missing_keys
+        assert missing == ["fc.weight", "fc.bias"], missing  # everything but the new head comes from the file
+    model = model.to(DEVICE)
     backbone = [p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("fc.")]  # [] if frozen
     opt = torch.optim.AdamW([{"params": backbone, "lr": 1e-4 if regime == "finetune" else 1e-3},
                              {"params": model.fc.parameters(), "lr": 1e-3}], weight_decay=1e-4)
