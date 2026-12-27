@@ -61,9 +61,12 @@ for epoch in range(1, EPOCHS + 1):
         x = images[idx].to(DEVICE) / 255
         a, b = view(x), view(x)
         za, zb = target(a), target(b)
-        loss = 2 - F.cosine_similarity(predictor(online(a)), zb).mean() - F.cosine_similarity(predictor(online(b)), za).mean()
         opt.zero_grad()
-        loss.backward()
+        loss = 0
+        for v, z in ((a, zb), (b, za)):  # one view after the other, needs only half the memory
+            part = 1 - F.cosine_similarity(predictor(online(v)), z).mean()
+            part.backward()
+            loss += part.item()
         opt.step()
         sched.step()
         step += 1

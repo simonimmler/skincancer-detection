@@ -19,4 +19,5 @@ for path in Path("data").rglob("*.jpg"):
     top = int(np.clip((ys.min() + ys.max() - side) / 2, 0, img.height - side))
     img.crop((left, top, left + side, top + side)).save(out / path.name, quality=95)
 shutil.copy("data/HAM10000_metadata", out)
-shutil.copy("data/splits.csv", out)  # last, so its presence means that all crops are there
+shutil.copy("data/splits.csv", out / "splits.tmp")
+(out / "splits.tmp").replace(out / "splits.csv")  # last, so its presence means that all crops are there
